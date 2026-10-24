@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Air Artist</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='none' stroke='%23c2185b' stroke-width='4'/><path d='M9 21 C13 9 19 23 23 11' stroke='%23c2185b' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M9 21 C13 9 19 23 23 11"/></svg>
+      <span>Air Artist</span>
+    </div>
+    <div class="conn" id="conn">
+      <span class="dot" id="conn-dot"></span>
+      <span id="conn-text">Not connected</span>
+      <button class="ghost small" id="btn-disconnect" hidden>Disconnect</button>
+    </div>
+    <nav class="top-actions">
+      <button class="ghost small" id="btn-notify" title="Get a browser notification when the machine needs you">🔔 Notify me</button>
+      <button class="ghost small" id="btn-history">History</button>
+      <button class="ghost small" id="btn-machine-info">Machine</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Connection -->
+    <section class="card finder" id="finder" hidden>
+      <h2>Find your machine</h2>
+      <p class="muted">Turn the Air Artist on and make sure this computer is on the same Wi-Fi network.
+        Close the dot Customizer app on your phone first: the machine talks to one app at a time.</p>
+      <div class="finder-row">
+        <button class="primary" id="btn-scan">Search again</button>
+        <span class="spinner" id="scan-spinner" hidden></span>
+        <span class="muted" id="scan-note"></span>
+      </div>
+      <ul class="machine-list" id="machine-list"></ul>
+      <details class="manual">
+        <summary>Connect by IP address</summary>
+        <form id="form-connect" class="inline-form">
+          <input id="input-host" placeholder="192.168.1.151" autocomplete="off" spellcheck="false" required>
+          <button class="secondary" type="submit">Connect</button>
+        </form>
+        <p class="muted small">If the machine is in access-point mode, join the Wi-Fi network
+          <code>JANOME-XX-XX-XX</code> (password <code>12345678</code>) and connect to <code>192.168.16.254</code>.</p>
+      </details>
+      <p class="error-text" id="connect-error"></p>
+    </section>
+
+    <!-- Guidance -->
+    <section class="guide" id="guide" hidden>
+      <div class="guide-icon" id="guide-icon"></div>
+      <div class="guide-body">
+        <h2 id="guide-title"></h2>
+        <p id="guide-detail"></p>
+      </div>
+      <div class="guide-actions" id="guide-actions"></div>
+    </section>
+
+    <div class="layout">
+      <!-- Design -->
+      <section class="card design-card" id="drop-zone">
+        <div class="card-head">
+          <h2>Design</h2>
+          <div class="segmented" id="view-switch" hidden>
+            <button data-view="file" class="active">Opened file</button>
+            <button data-view="machine">On the machine</button>
+          </div>
+          <label class="secondary button" for="file-input">Open design…</label>
+          <input type="file" id="file-input" hidden>
+        </div>
+
+        <div class="preview-wrap">
+          <canvas id="preview" aria-label="Design preview"></canvas>
+          <div class="empty-preview" id="empty-preview">
+            <div class="empty-art">🧵</div>
+            <p><strong>Drop an embroidery file here</strong><br>
+              <span class="muted">JEF, PES, DST, EXP, VP3, XXX, HUS and more. Up to 102 × 102 mm and 25,000 stitches.</span></p>
+          </div>
+          <div class="drop-overlay" id="drop-overlay">Drop to open</div>
+        </div>
+
+        <div class="design-meta" id="design-meta" hidden>
+          <div class="meta-title">
+            <strong id="design-name"></strong>
+            <span class="badge" id="design-badge" hidden></span>
+          </div>
+          <div class="facts" id="design-facts"></div>
+          <ul class="notes" id="design-notes"></ul>
+          <div class="colors" id="design-colors"></div>
+        </div>
+
+        <div class="send-row" id="send-row" hidden>
+          <button class="primary big" id="btn-send">Send to machine</button>
+          <a class="ghost small" id="link-jef" download>Download JEF</a>
+          <div class="upload-progress" id="upload-progress" hidden>
+            <div class="bar"><div id="upload-bar"></div></div>
+            <span id="upload-text"></span>
+          </div>
+          <p class="result" id="upload-result" hidden></p>
+        </div>
+      </section>
+
+      <!-- Machine -->
+      <section class="card machine-card" id="machine-card" hidden>
+        <div class="card-head">
+          <h2>Machine</h2>
+          <span class="state-pill" id="state-pill"></span>
+        </div>
+
+        <div class="progress-block" id="progress-block" hidden>
+          <div class="progress-numbers">
+            <span class="big-number" id="prog-percent">0%</span>
+            <span class="muted" id="prog-stitches"></span>
+          </div>
+          <div class="bar thick"><div id="prog-bar"></div></div>
+          <div class="progress-sub">
+            <span id="prog-color"></span>
+          </div>
+          <div class="eta-tiles">
+            <div class="tile" id="tile-change">
+              <span class="tile-label">To colour change</span>
+              <span class="tile-value" id="eta-change">—</span>
+              <span class="tile-sub" id="eta-change-sub"></span>
+            </div>
+            <div class="tile">
+              <span class="tile-label">To finish</span>
+              <span class="tile-value" id="eta-finish">—</span>
+              <span class="tile-sub" id="eta-rate"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls" id="controls">
+          <div class="control-group">
+            <h3>Embroidery</h3>
+            <div class="btn-grid">
+              <button class="secondary" data-action="pause" id="btn-pause">⏸ Pause</button>
+              <button class="secondary" data-action="back" id="btn-back" title="Move back 10 stitches, e.g. after a thread break">↶ Back 10 stitches</button>
+              <button class="secondary" data-action="rewind" id="btn-rewind">⏮ To start</button>
+              <button class="secondary" data-action="retract" id="btn-retract">Retract hoop</button>
+            </div>
+            <p class="muted small">Start the machine with its Start/Stop button. For safety it cannot be started remotely.</p>
+          </div>
+
+          <div class="control-group" id="goto-group">
+            <h3>Go to stitch</h3>
+            <div class="goto-row">
+              <input type="range" id="goto-range" min="0" max="0" value="0">
+              <input type="number" id="goto-number" min="0" value="0">
+              <button class="secondary" id="btn-goto">Go</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Hoop position</h3>
+            <div class="jog">
+              <div class="jog-pad">
+                <button data-jog="0,1" aria-label="Move up">▲</button>
+                <button data-jog="-1,0" aria-label="Move left">◀</button>
+                <button data-jog="center" class="jog-center" title="Centre of the hoop">◎</button>
+                <button data-jog="1,0" aria-label="Move right">▶</button>
+                <button data-jog="0,-1" aria-label="Move down">▼</button>
+              </div>
+              <div class="jog-side">
+                <label class="muted small">Step</label>
+                <div class="segmented" id="jog-step">
+                  <button data-step="10">1 mm</button>
+                  <button data-step="50" class="active">5 mm</button>
+                  <button data-step="100">10 mm</button>
+                </div>
+                <div class="pos" id="pos-text">x 0.0 mm · y 0.0 mm</div>
+                <div class="btn-row">
+                  <button class="secondary small" data-action="trace_rect" title="The needle traces a rectangle around the design so you can check placement">Trace area</button>
+                  <button class="secondary small" data-action="trace_outline" title="Trace a tighter outline around the design">Trace outline</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card log-card">
+      <details id="log-details">
+        <summary>Activity <span class="muted small" id="log-count"></span></summary>
+        <label class="small muted"><input type="checkbox" id="log-debug"> Show packets</label>
+        <ol class="log" id="log"></ol>
+      </details>
+    </section>
+  </main>
+
+  <!-- Drawers -->
+  <aside class="drawer" id="drawer-history" hidden>
+    <div class="drawer-head"><h2>Recently sent</h2><button class="ghost" data-close>✕</button></div>
+    <ul class="history" id="history-list"></ul>
+  </aside>
+
+  <aside class="drawer" id="drawer-machine" hidden>
+    <div class="drawer-head"><h2>Machine</h2><button class="ghost" data-close>✕</button></div>
+    <dl class="info" id="machine-info"></dl>
+    <div class="drawer-section">
+      <h3>Sound</h3>
+      <label class="switch"><input type="checkbox" id="toggle-buzzer"> Machine beeps</label>
+    </div>
+    <div class="drawer-section">
+      <h3>Running time</h3>
+      <p id="stats-text" class="muted">—</p>
+      <button class="secondary small" id="btn-stats">Read from machine</button>
+    </div>
+    <div class="drawer-section">
+      <h3>Design on the machine</h3>
+      <div class="btn-row">
+        <a class="secondary small button" id="link-machine-jef" download>Download JEF</a>
+        <button class="secondary small" id="btn-open-machine">Open as file</button>
+        <button class="danger small" id="btn-clear">Clear</button>
+      </div>
+    </div>
+    <details class="drawer-section danger-zone">
+      <summary>Wi-Fi mode</summary>
+      <p class="muted small">Changing this makes the machine restart its Wi-Fi. If it ends up on a network
+        you can't reach, switch it back to access-point mode as described in its manual.</p>
+      <form id="form-wifi" class="stack">
+        <input id="wifi-ssid" placeholder="Wi-Fi network name (SSID)" autocomplete="off">
+        <input id="wifi-pass" type="password" placeholder="Password" autocomplete="new-password">
+        <button class="secondary small" type="submit">Join this network</button>
+      </form>
+      <button class="secondary small" id="btn-wifi-ap">Switch to access-point mode</button>
+    </details>
+  </aside>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <menu>
+        <button value="cancel" class="ghost">Cancel</button>
+        <button value="ok" class="primary" id="confirm-ok">OK</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

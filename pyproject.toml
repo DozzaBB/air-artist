@@ -1,0 +1,20 @@
+[project]
+name = "airartist"
+version = "0.1.0"
+description = "Control an Elna Air Artist (Janome) embroidery machine from your computer"
+requires-python = ">=3.10"
+dependencies = ["pyembroidery>=1.5"]
+
+[project.scripts]
+airartist = "airartist.server:main"
+airartist-sim = "airartist.simulator:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["airartist"]
+
+[tool.setuptools.package-data]
+airartist = ["static/*", "samples/*"]
