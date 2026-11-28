@@ -172,6 +172,7 @@ class Design:
     parsed: ParsedJef
     converted: bool = False
     recentred: bool = False
+    rotation: int = 0
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
@@ -195,6 +196,7 @@ class Design:
             "source_format": self.source_format,
             "converted": self.converted,
             "recentred": self.recentred,
+            "rotation": self.rotation,
             "stitches": p.stitch_count,
             "width_mm": round((maxx - minx) / 10, 1),
             "height_mm": round((maxy - miny) / 10, 1),
@@ -357,6 +359,26 @@ def load_design(name: str, data: bytes) -> Design:
     design = Design(name, ext, jef, parse_jef(jef), converted=converted, recentred=recentred)
     validate(design)
     return design
+
+
+def rotate_design(design: Design, quarter_turns: int) -> Design:
+    """Return a design rotated clockwise in 90-degree increments."""
+    turns = quarter_turns % 4
+    if not turns:
+        return design
+    pattern = _read_pattern(design.name, design.jef, "jef")
+    rotated = []
+    for x, y, command in pattern.stitches:
+        for _ in range(turns):
+            x, y = -y, x
+        rotated.append((x, y, command))
+    pattern.stitches = rotated
+    jef = _encode(pattern, design.parsed.hoop_code)
+    result = Design(design.name, design.source_format, jef, parse_jef(jef),
+                    converted=design.converted, recentred=design.recentred,
+                    rotation=(design.rotation + turns * 90) % 360)
+    validate(result)
+    return result
 
 
 def design_from_machine(jef: bytes) -> Design:

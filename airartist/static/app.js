@@ -233,7 +233,11 @@ function renderDesign() {
   const { d, live } = shownDesign();
   $("#empty-preview").hidden = !!d;
   $("#design-meta").hidden = !d;
-  if (!d) { $("#send-row").hidden = true; return; }
+  if (!d) {
+    $("#send-row").hidden = true;
+    $("#rotation-controls").hidden = true;
+    return;
+  }
 
   $("#design-name").textContent = d.name;
   const badge = $("#design-badge");
@@ -278,6 +282,7 @@ function renderDesign() {
   }));
 
   const isFile = d === S.file;
+  $("#rotation-controls").hidden = !isFile;
   $("#send-row").hidden = !isFile;
   $("#link-jef").href = "/api/design.jef";
 }
@@ -637,6 +642,18 @@ async function sendDesign() {
   }
 }
 
+async function rotateDesign(quarterTurns) {
+  try {
+    S.file = await api("/api/design/rotate", {
+      method: "POST", body: { quarter_turns: quarterTurns },
+    });
+    S.gotoPreview = null;
+    render();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
 function alertUser(g) {
   if (!S.notify) return;
   chime(g.level === "error" ? 3 : 2);
@@ -717,6 +734,8 @@ function wire() {
   $("#btn-disconnect").onclick = () => api("/api/disconnect", { method: "POST" }).then(refreshState);
   $("#file-input").onchange = (e) => { openFile(e.target.files[0]); e.target.value = ""; };
   $("#btn-send").onclick = sendDesign;
+  $("#rotate-left").onclick = () => rotateDesign(-1);
+  $("#rotate-right").onclick = () => rotateDesign(1);
 
   const zone = $("#drop-zone");
   let depth = 0;

@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import __version__
-from .designs import Design, DesignError, design_from_machine, load_design, with_hoop_code
+from .designs import Design, DesignError, design_from_machine, load_design, rotate_design, with_hoop_code
 from .guidance import guidance
 from .machine import MachineClient, MachineError, discover, probe_host
 from .progress import SEWING, RateMeter, colour_timing
@@ -74,6 +74,8 @@ class App:
         self.client: MachineClient | None = None
         self.discovered: list[dict] = []
         self.design: Design | None = None
+        self.design_source: Design | None = None
+        self.design_turns = 0
         self.machine_design: Design | None = None
         self.upload: dict | None = None
         self.rate = RateMeter()
@@ -84,6 +86,7 @@ class App:
         self.config = self._load_config()
         self._fetching_crc: int | None = None
         self.design = self._default_design()
+        self.design_source = self.design
         if initial_host:
             self.config["last_host"] = initial_host
         if auto:
@@ -151,6 +154,8 @@ class App:
         design = load_design(Path(name).stem + ".jef", data)
         design.name = name
         self.design = design
+        self.design_source = design
+        self.design_turns = 0
         return design
 
     # ---- events from the machine client
@@ -366,6 +371,18 @@ class App:
 
     def open_design(self, name: str, data: bytes) -> Design:
         self.design = load_design(name, data)
+        self.design_source = self.design
+        self.design_turns = 0
+        self.publish_state()
+        return self.design
+
+    def rotate_open_design(self, quarter_turns: int) -> Design:
+        if self.design_source is None:
+            raise DesignError("Open a design first.")
+        if quarter_turns not in (-1, 1):
+            raise DesignError("Rotation must be one 90-degree step.")
+        self.design_turns = (self.design_turns + quarter_turns) % 4
+        self.design = rotate_design(self.design_source, self.design_turns)
         self.publish_state()
         return self.design
 
@@ -569,6 +586,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/send":
                 body = self._json_body()
                 return self._json(app.send_design(bool(body.get("replace"))))
+            if path == "/api/design/rotate":
+                body = self._json_body()
+                design = app.rotate_open_design(int(body.get("quarter_turns", 0)))
+                return self._json(design.to_json())
             if path == "/api/history/open":
                 design = app.load_history(str(self._json_body().get("id", "")))
                 app.publish_state()
